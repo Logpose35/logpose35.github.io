@@ -152,6 +152,26 @@ console.log('\n— 3. Stabilité —');
   ok(jours.every(iso => JSON.stringify(res[iso]) === JSON.stringify(JS[iso])), 'sa présence ne change aucune des 500 journées des autres');
 }
 {
+  // Retrait (calendar.json → retraits) : plus tiré à partir de sa date, rien d'avant ne bouge.
+  const cal = clone(CAL); delete cal.retraits;
+  const sans = suite(DATA, FOCUS, cal);
+  const avec = clone(CAL);
+  const date = T.isoDe(T.numJour(CAL.bascule) + 150);
+  const cible = jours.slice(150).map(iso => sans[iso].silhouette).find(Boolean);
+  avec.retraits = { silhouettes: { [date]: [cible] } };
+  const res = suite(DATA, FOCUS, avec);
+  ok(jours.slice(0, 150).every(iso => JSON.stringify(res[iso]) === JSON.stringify(sans[iso])), "un retrait daté du jour 150 ne change AUCUNE des 150 journées d'avant");
+  ok(jours.slice(150).every(iso => res[iso].silhouette !== cible), 'un élément retiré ne sort plus à partir de sa date');
+  // Les noms retirés doivent exister : une faute de frappe ne retirerait rien, sans bruit.
+  const ctx = T.preparer(DATA, FOCUS, CAL);
+  const groupes = { personnages: ['classic'], silhouettes: ['silhouette'], fruits: ['fruit'], tomes: ['tome'] };
+  const inconnus = [];
+  Object.entries(CAL.retraits || {}).forEach(([g, parDate]) => Object.values(parDate).flat().forEach(id => {
+    if (!(groupes[g] || []).some(m => ctx.pools[m].some(e => String(e.id) === String(id)))) inconnus.push(g + ':' + id);
+  }));
+  ok(!inconnus.length, `les retraits de calendar.json désignent des éléments existants (${inconnus.length} inconnu(s))`);
+}
+{
   // Opening : même tirage qu'avant la v8.1 (sac sans remise, sel 53).
   const ops = DATA.OPENINGS;
   ok(jours.every(iso => JS[iso].audio === ops[T.bagPick(T.numJour(iso), 53, ops.length)].id), 'Opening : tirage d\'avant inchangé, sans règle');

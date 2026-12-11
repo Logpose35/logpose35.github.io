@@ -148,6 +148,23 @@
                                                   entree: Math.max(de(eF, f.name), de(eP, f.holder)) })),
       tome:       (data.TOMES || []).map(t => ({ id: t, perso: null, entree: de(eT, t) })),
     };
+    // Retraits (calendar.json → retraits, même forme que entrees) : l'élément cesse d'être
+    // tiré À PARTIR de cette date. Le passé ne bouge pas, contrairement à une suppression
+    // du pool (qui réécrirait toutes les journées calculées depuis la bascule).
+    const R = (cal && cal.retraits) || {};
+    const retraits = groupe => {
+      const m = {};
+      Object.keys(R[groupe] || {}).forEach(date => {
+        (R[groupe][date] || []).forEach(id => { m[String(id)] = numJour(date); });
+      });
+      return m;
+    };
+    const rP = retraits('personnages'), rF = retraits('fruits'), rS = retraits('silhouettes'), rT = retraits('tomes');
+    const fin = (m, id) => (Object.prototype.hasOwnProperty.call(m, String(id)) ? m[String(id)] : Infinity);
+    ['classic', 'wanted', 'emoji'].forEach(m => pools[m].forEach(el => { el.sortie = fin(rP, el.perso); }));
+    pools.silhouette.forEach(el => { el.sortie = Math.min(fin(rP, el.perso), fin(rS, el.id)); });
+    pools.fruit.forEach(el => { el.sortie = fin(rF, el.id); });
+    pools.tome.forEach(el => { el.sortie = fin(rT, el.id); });
 
     const archive = (cal && cal.days) || {};
     const jours = Object.keys(archive).sort();
@@ -199,7 +216,7 @@
     const cand = [], poids = [];
     let secours = null, secoursAttente = -1;
     ctx.pools[mode].forEach(el => {
-      if (el.entree > n) return;
+      if (el.entree > n || el.sortie <= n) return;
       if (el.perso && pris.has(el.perso)) return;
       const vu = der.get(String(el.id));
       const attente = n - (vu !== undefined ? vu : ctx.debutHist);
@@ -232,7 +249,7 @@
       const possibles = [];
       ORDRE_PERSOS.forEach(mode => {
         if (res[mode] !== undefined) return;
-        const el = ctx.pools[mode].find(e => e.perso === nom && e.entree <= n);
+        const el = ctx.pools[mode].find(e => e.perso === nom && e.entree <= n && !(e.sortie <= n));
         if (el) possibles.push([mode, el]);
       });
       if (!possibles.length) return;

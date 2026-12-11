@@ -126,6 +126,25 @@ def preparer(data, focus, cal, graine=None):
                    'entree': max(de(eF, f['name']), de(eP, f.get('holder')))} for f in data.get('FRUITS') or []],
         'tome': [{'id': t, 'perso': None, 'entree': de(eT, t)} for t in data.get('TOMES') or []],
     }
+    # Retraits (calendar.json → retraits) : plus tiré À PARTIR de cette date, passé intact.
+    R = (cal or {}).get('retraits') or {}
+
+    def retraits(groupe):
+        m = {}
+        for dt, ids in (R.get(groupe) or {}).items():
+            for i in ids or []:
+                m[str(i)] = num_jour(dt)
+        return m
+    rP, rF, rS, rT = retraits('personnages'), retraits('fruits'), retraits('silhouettes'), retraits('tomes')
+    for m in ('classic', 'wanted', 'emoji'):
+        for el in pools[m]:
+            el['sortie'] = de(rP, el['perso'])
+    for el in pools['silhouette']:
+        el['sortie'] = min(de(rP, el['perso']), de(rS, el['id']))
+    for el in pools['fruit']:
+        el['sortie'] = de(rF, el['id'])
+    for el in pools['tome']:
+        el['sortie'] = de(rT, el['id'])
     archive = (cal or {}).get('days') or {}
     jours = sorted(archive)
     derniers = {m: {} for m in pools}
@@ -175,7 +194,7 @@ def tirer(ctx, mode, n, pris):
     cand, poids = [], []
     secours, secours_attente = None, -1
     for el in ctx['pools'][mode]:
-        if el['entree'] > n:
+        if el['entree'] > n or el['sortie'] <= n:
             continue
         if el['perso'] and el['perso'] in pris:
             continue
@@ -213,7 +232,7 @@ def calculer(ctx, n):
         for mode in ORDRE_PERSOS:
             if mode in res:
                 continue
-            el = next((e for e in ctx['pools'][mode] if e['perso'] == nom and e['entree'] <= n), None)
+            el = next((e for e in ctx['pools'][mode] if e['perso'] == nom and e['entree'] <= n and not e['sortie'] <= n), None)
             if el:
                 possibles.append((mode, el))
         if not possibles:
